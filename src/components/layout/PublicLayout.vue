@@ -3,7 +3,7 @@
     <!-- Header -->
     <header class="pub-header">
       <div class="pub-container">
-        <RouterLink to="/pharmacies" class="pub-logo">
+        <RouterLink to="/" class="pub-logo">
           <div class="pub-logo-icon"><SiteLogo :size="20" color="white" /></div>
           <div class="pub-logo-text">
             <div class="pub-logo-name"><SiteName /></div>
@@ -64,7 +64,7 @@
               <RouterLink to="/pharmacies" style="color:#9ca3af;font-size:.85rem;text-decoration:none;">{{ $t('pub.footer.allPharmacies') }}</RouterLink>
               <RouterLink to="/recherche" style="color:#9ca3af;font-size:.85rem;text-decoration:none;">{{ $t('pub.footer.searchProduct') }}</RouterLink>
               <RouterLink to="/panier" style="color:#9ca3af;font-size:.85rem;text-decoration:none;">{{ $t('pub.footer.myCart') }}</RouterLink>
-              <RouterLink to="/commandes-client" style="color:#9ca3af;font-size:.85rem;text-decoration:none;">{{ $t('pub.footer.trackOrder') }}</RouterLink>
+              <RouterLink to="/confirmation" style="color:#9ca3af;font-size:.85rem;text-decoration:none;">{{ $t('pub.footer.trackOrder') }}</RouterLink>
             </div>
           </div>
           <div>

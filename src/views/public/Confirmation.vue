@@ -7,10 +7,25 @@
         {{ $t('confirm.loading') }}
       </div>
 
-      <div v-else-if="!code" style="text-align:center;padding:60px;">
-        <div style="font-size:2.5rem;margin-bottom:12px;"><CircleHelp size="1em" /></div>
-        <h3 style="font-weight:700;color:#374151;">{{ $t('confirm.notFound') }}</h3>
-        <RouterLink to="/" style="color:#16a34a;font-weight:600;">{{ $t('confirm.backHome') }}</RouterLink>
+      <!-- Pas de code : formulaire de suivi (lien « Suivre ma commande ») -->
+      <div v-else-if="!code" class="cf-card">
+        <div style="text-align:center;margin-bottom:20px;">
+          <div style="width:64px;height:64px;border-radius:50%;background:#f0fdf4;border:3px solid #16a34a;display:flex;align-items:center;justify-content:center;font-size:1.8rem;margin:0 auto 14px;color:#16a34a;"><Search size="1em" /></div>
+          <h1 class="cf-title">{{ $t('confirm.trackTitle') }}</h1>
+          <p style="color:#6b7280;font-size:.9rem;line-height:1.6;margin:0;">{{ $t('confirm.trackSubtitle') }}</p>
+        </div>
+        <form @submit.prevent="submitLookup" style="display:flex;flex-direction:column;gap:10px;">
+          <input v-model="lookupInput" :placeholder="$t('confirm.trackPlaceholder')" autocomplete="off" dir="ltr"
+            style="border:1px solid #d1d5db;border-radius:10px;padding:12px 14px;font-size:1.1rem;font-family:'JetBrains Mono',monospace;letter-spacing:.1em;text-align:center;text-transform:uppercase;" />
+          <div v-if="lookupError" style="color:#dc2626;font-size:.85rem;text-align:center;"><CircleHelp size="1em" /> {{ lookupError }}</div>
+          <button type="submit" :disabled="lookupLoading || !lookupInput.trim()"
+            style="background:#16a34a;color:white;border:none;border-radius:10px;padding:12px;font-weight:700;cursor:pointer;font-family:'Inter',sans-serif;">
+            {{ lookupLoading ? $t('confirm.loading') : $t('confirm.trackButton') }}
+          </button>
+        </form>
+        <div style="text-align:center;margin-top:16px;">
+          <RouterLink to="/" style="color:#16a34a;font-weight:600;font-size:.875rem;">{{ $t('confirm.backHome') }}</RouterLink>
+        </div>
       </div>
 
       <div v-else class="cf-card">
@@ -103,9 +118,9 @@
 </template>
 
 <script setup>
-import { CircleHelp, CircleCheck, Ticket, ClipboardList, MapPin, Hospital, Phone, Pin, FileText, RefreshCw, Navigation } from 'lucide-vue-next'
-import { ref, computed, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
+import { CircleHelp, CircleCheck, Ticket, ClipboardList, MapPin, Hospital, Phone, Pin, FileText, RefreshCw, Navigation, Search } from 'lucide-vue-next'
+import { ref, computed, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { jsPDF } from 'jspdf'
 import { useCartStore } from '../../stores/cart.js'
 import { useToastStore } from '../../stores/toast.js'
@@ -115,6 +130,7 @@ import { fmtMoney } from '../../utils/money.js'
 import { DEFAULT_CURRENCY } from '../../config/countries.js'
 
 const route     = useRoute()
+const router    = useRouter()
 const cartStore = useCartStore()
 const toast     = useToastStore()
 
@@ -159,6 +175,26 @@ async function loadOrder() {
     // Code invalide — pas bloquant, le code est affiché quand même
     console.warn('Could not load order data:', e.message)
   } finally { loading.value = false }
+}
+
+// Recherche manuelle d'une commande par code de retrait
+const lookupInput   = ref('')
+const lookupError   = ref('')
+const lookupLoading = ref(false)
+
+async function submitLookup() {
+  const c = lookupInput.value.trim().toUpperCase()
+  if (!c) return
+  lookupError.value   = ''
+  lookupLoading.value = true
+  try {
+    const res = await cartStore.trackOrder(c)
+    orderData.value = res.data || res
+    code.value = c
+    router.replace({ path: '/confirmation', query: { code: c } })
+  } catch {
+    lookupError.value = t('confirm.notFound')
+  } finally { lookupLoading.value = false }
 }
 
 async function refreshStatus() {
@@ -281,6 +317,17 @@ function copyCode() {
 }
 
 onMounted(loadOrder)
+
+// Le composant est réutilisé quand seule la query change (ex. clic sur « Suivre ma commande »)
+watch(() => route.query.code, (c) => {
+  const next = c || ''
+  if (next === code.value) return
+  code.value = next
+  orderData.value = null
+  lookupInput.value = ''
+  lookupError.value = ''
+  loadOrder()
+})
 </script>
 
 <style scoped>
