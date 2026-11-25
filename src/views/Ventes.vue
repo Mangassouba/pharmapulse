@@ -1,7 +1,7 @@
 <template>
-  <div style="display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto auto;gap:16px;">
+  <div class="sales-layout">
     <!-- Catalogue -->
-    <div class="card" style="display:flex;flex-direction:column;height:80vh;overflow:hidden;">
+    <div class="card sales-catalog">
       <div style="padding:12px;border-bottom:1px solid #f3f4f6;">
         <div class="search-box"><span class="search-icon"><Search size="1em" /></span><input v-model="search" class="inp" :placeholder="$t('sales.searchPh')" @input="debouncedFetch"/></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
@@ -28,7 +28,7 @@
     </div>
 
     <!-- Cart -->
-    <div class="card" style="display:flex;flex-direction:column;height:80vh;position:sticky;top:76px;">
+    <div class="card sales-cart">
       <div style="padding:12px 14px;border-bottom:1px solid #f3f4f6;display:flex;align-items:center;justify-content:space-between;"><span style="font-weight:700;"><ShoppingCart size="1em" /> {{ $t('pub.cart') }}</span><button v-if="cart.length" class="btn btn-icon" @click="cart=[]"><Trash2 size="1em" /></button></div>
       <div style="padding:12px;">
         <label class="lbl">{{ $t('common.customer') }}</label><input v-model="client" class="inp" :placeholder="$t('sales.customerName')" style="margin-bottom:8px;"/>
@@ -61,7 +61,7 @@
     </div>
 
     <!-- Historique -->
-    <div class="card" style="grid-column:1;">
+    <div class="card sales-history">
       <div style="padding:14px 18px;border-bottom:1px solid #f3f4f6;display:flex;align-items:center;justify-content:space-between;"><h3 style="font-weight:700;margin:0;font-size:.95rem;">{{ $t('sales.history') }}</h3><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px;">
           <div style="display:flex;gap:14px;flex-wrap:wrap;justify-content:flex-end;font-family:'JetBrains Mono',monospace;font-size:.8rem;font-weight:700;">
             <span style="color:#16a34a;">{{ $t('sales.totalRevenue') }} {{ fmtMoney(caTotal) }}</span>
@@ -70,6 +70,17 @@
           <!-- Ventes enregistrées avant le suivi du coût par lot : leur bénéfice est inconnu, donc non compté -->
           <span v-if="showProfit && profitUnknown > 0" style="font-size:.7rem;color:#9ca3af;">{{ $t('sales.profitUnknownCount', { n: profitUnknown }) }}</span>
         </div></div>
+      <!-- Filtres de l'historique : client ou n° de reçu, paiement, période ; nombre de ventes par page -->
+      <div class="sales-filters">
+        <div class="search-box" style="flex:1 1 200px;"><span class="search-icon"><Search size="1em" /></span><input v-model="hSearch" class="inp" :placeholder="$t('sales.historySearchPh')" @input="debouncedHistory"/></div>
+        <select v-model="hPayment" class="inp" style="width:150px;" @change="refetch"><option value="">{{ $t('sales.allPayments') }}</option><option v-for="m in PAYMENT_METHODS" :key="m" :value="m">{{ $t('paymentMethods.' + m) }}</option></select>
+        <input v-model="hFrom" type="date" class="inp" style="width:145px;" :title="$t('sales.dateFrom')" @change="refetch"/>
+        <input v-model="hTo" type="date" class="inp" style="width:145px;" :title="$t('sales.dateTo')" @change="refetch"/>
+        <label style="display:flex;align-items:center;gap:6px;font-size:.8rem;color:#6b7280;white-space:nowrap;">{{ $t('sales.perPage') }}
+          <select v-model.number="pageSize" class="inp" style="width:75px;" @change="refetch"><option v-for="n in PAGE_SIZES" :key="n" :value="n">{{ n }}</option></select>
+        </label>
+        <button v-if="hasFilters" class="btn btn-outline btn-sm" @click="resetFilters">↺ {{ $t('common.reset') }}</button>
+      </div>
       <div v-if="store.isBusy('sales')" class="loading-box"><div class="spinner"></div></div>
       <div v-else class="tbl-wrap">
         <table class="tbl">
@@ -88,6 +99,17 @@
             <tr v-if="!store.sales.length"><td :colspan="showProfit ? 8 : 7" style="text-align:center;padding:24px;color:#6b7280;">{{ $t('sales.none') }}</td></tr>
           </tbody>
         </table>
+      </div>
+      <!-- Pagination : « 21–40 sur 57 » et pages précédente / suivante -->
+      <div v-if="meta.total > 0" class="pagination" style="justify-content:space-between;flex-wrap:wrap;">
+        <span style="font-size:.8rem;color:#6b7280;">{{ $t('sales.range', { from: rangeFrom, to: rangeTo, total: meta.total }) }}</span>
+        <div v-if="meta.totalPages > 1" style="display:flex;align-items:center;gap:8px;">
+          <button class="page-btn" @click="goTo(1)" :disabled="page===1">«</button>
+          <button class="page-btn" @click="goTo(page-1)" :disabled="page===1">‹</button>
+          <span style="font-size:.85rem;color:#6b7280;">{{ page }} / {{ meta.totalPages }}</span>
+          <button class="page-btn" @click="goTo(page+1)" :disabled="page>=meta.totalPages">›</button>
+          <button class="page-btn" @click="goTo(meta.totalPages)" :disabled="page>=meta.totalPages">»</button>
+        </div>
       </div>
     </div>
 
@@ -127,10 +149,54 @@ function incQ(i) { const it=cart.value[i]; const p=store.products.find(p=>p.id==
 function decQ(i) { if(cart.value[i].qty<=1)cart.value.splice(i,1); else cart.value[i].qty-- }
 let dt; function debouncedFetch(){clearTimeout(dt);dt=setTimeout(fetchProds,350)}
 async function fetchProds() { await store.fetchProducts({pageSize:100,search:search.value||undefined,categoryId:filterCat.value||undefined}) }
-async function fetchSales() { await store.fetchSales({pageSize:20}); try{const r=await saleApi.stats();caTotal.value=r.data?.caMonth??0;profitMonth.value=r.data?.profitMonth??0;profitUnknown.value=r.data?.profitMonthUnknown??0}catch{} }
+// ── Historique : filtres, taille de page, pagination (filtrés et paginés par l'API) ──
+const PAYMENT_METHODS = ['CASH','CARD','TRANSFER','INSURANCE']
+const PAGE_SIZES = [10, 20, 50, 100]
+const hSearch=ref(''); const hPayment=ref(''); const hFrom=ref(''); const hTo=ref(''); const page=ref(1)
+const pageSize = ref(readPageSize())
+const meta      = computed(() => store.salesMeta || { total: 0, totalPages: 1 })
+const rangeFrom = computed(() => meta.value.total ? (page.value - 1) * pageSize.value + 1 : 0)
+const rangeTo   = computed(() => Math.min(page.value * pageSize.value, meta.value.total))
+const hasFilters = computed(() => !!(hSearch.value || hPayment.value || hFrom.value || hTo.value))
+// Taille de page retenue pour ce navigateur (confort seulement : 20 si rien ou stockage indisponible)
+function readPageSize() { try { const n = Number(localStorage.getItem('pharma_sales_page_size')); return PAGE_SIZES.includes(n) ? n : 20 } catch { return 20 } }
+async function fetchHistory() {
+  await store.fetchSales({
+    page: page.value, pageSize: pageSize.value,
+    search: hSearch.value.trim() || undefined, payment_method: hPayment.value || undefined,
+    dateFrom: hFrom.value || undefined, dateTo: hTo.value || undefined,
+  })
+  // Page devenue vide (dernière vente filtrée, taille changée) : revenir à la dernière page existante
+  if (page.value > 1 && page.value > meta.value.totalPages) { page.value = Math.max(1, meta.value.totalPages); return fetchHistory() }
+}
+// Un filtre ou la taille de page change : on repart de la page 1
+function refetch() { try { localStorage.setItem('pharma_sales_page_size', String(pageSize.value)) } catch {} page.value = 1; fetchHistory() }
+function goTo(n) { page.value = Math.min(Math.max(1, n), meta.value.totalPages || 1); fetchHistory() }
+function resetFilters() { hSearch.value=''; hPayment.value=''; hFrom.value=''; hTo.value=''; refetch() }
+let ht; function debouncedHistory(){ clearTimeout(ht); ht=setTimeout(refetch,350) }
+async function fetchStats() { try{const r=await saleApi.stats();caTotal.value=r.data?.caMonth??0;profitMonth.value=r.data?.profitMonth??0;profitUnknown.value=r.data?.profitMonthUnknown??0}catch{} }
+// Après une vente : page 1, pour qu'elle apparaisse en tête de l'historique
+async function fetchSales() { page.value = 1; await Promise.all([fetchHistory(), fetchStats()]) }
 async function confirmSale() {
   if(!cart.value.length)return; saving.value=true
   try { const r=await store.createSale({items:cart.value.map(i=>({productId:i.pid,quantity:i.qty,price:i.price,unit:i.unit})),customer:client.value||t('receipt.walkIn'),payment_method:paymentMethod.value,discount:discount.value}); receiptSale.value=r.data; toast.success(`${t('sales.saved')} — ${fmtMoney(total.value)}`); cart.value=[]; client.value=''; discount.value=0; fetchSales() } catch(e){toast.error(e.message)} finally{saving.value=false}
 }
 onMounted(async()=>{await store.fetchCategories(); await Promise.all([fetchProds(),fetchSales()])})
 </script>
+
+<style scoped>
+/* minmax(0, …) + min-width:0 : une colonne de grille ne s'élargit plus à la taille de son contenu.
+   Le tableau d'historique (avec la colonne Bénéfice) défile dans son cadre au lieu de faire déborder la page. */
+.sales-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; }
+.sales-layout > * { min-width: 0; }
+.sales-catalog { display: flex; flex-direction: column; height: 80vh; overflow: hidden; }
+.sales-cart { display: flex; flex-direction: column; height: 80vh; position: sticky; top: 76px; }
+.sales-history { grid-column: 1; }
+.sales-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 18px; border-bottom: 1px solid #f3f4f6; }
+/* Tablette / téléphone : catalogue, panier puis historique, l'un sous l'autre */
+@media (max-width: 900px) {
+  .sales-layout { grid-template-columns: minmax(0, 1fr); }
+  .sales-catalog { height: 60vh; }
+  .sales-cart { position: static; height: auto; max-height: 80vh; }
+}
+</style>
