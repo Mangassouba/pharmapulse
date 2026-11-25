@@ -62,11 +62,18 @@
 
     <!-- Historique -->
     <div class="card" style="grid-column:1;">
-      <div style="padding:14px 18px;border-bottom:1px solid #f3f4f6;display:flex;align-items:center;justify-content:space-between;"><h3 style="font-weight:700;margin:0;font-size:.95rem;">{{ $t('sales.history') }}</h3><span style="font-family:'JetBrains Mono',monospace;font-size:.8rem;color:#16a34a;font-weight:700;">{{ $t('sales.totalRevenue') }} {{ fmtMoney(caTotal) }}</span></div>
+      <div style="padding:14px 18px;border-bottom:1px solid #f3f4f6;display:flex;align-items:center;justify-content:space-between;"><h3 style="font-weight:700;margin:0;font-size:.95rem;">{{ $t('sales.history') }}</h3><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px;">
+          <div style="display:flex;gap:14px;flex-wrap:wrap;justify-content:flex-end;font-family:'JetBrains Mono',monospace;font-size:.8rem;font-weight:700;">
+            <span style="color:#16a34a;">{{ $t('sales.totalRevenue') }} {{ fmtMoney(caTotal) }}</span>
+            <span v-if="showProfit" :style="{ color: profitMonth < 0 ? '#dc2626' : '#2563eb' }">{{ $t('sales.monthProfit') }} {{ fmtMoney(profitMonth) }}</span>
+          </div>
+          <!-- Ventes enregistrées avant le suivi du coût par lot : leur bénéfice est inconnu, donc non compté -->
+          <span v-if="showProfit && profitUnknown > 0" style="font-size:.7rem;color:#9ca3af;">{{ $t('sales.profitUnknownCount', { n: profitUnknown }) }}</span>
+        </div></div>
       <div v-if="store.isBusy('sales')" class="loading-box"><div class="spinner"></div></div>
       <div v-else class="tbl-wrap">
         <table class="tbl">
-          <thead><tr><th>{{ $t('common.date') }}</th><th>{{ $t('sales.invoice') }}</th><th>{{ $t('common.customer') }}</th><th>{{ $t('receipt.payment') }}</th><th>{{ $t('common.items') }}</th><th style="text-align:end;">{{ $t('common.total') }}</th><th></th></tr></thead>
+          <thead><tr><th>{{ $t('common.date') }}</th><th>{{ $t('sales.invoice') }}</th><th>{{ $t('common.customer') }}</th><th>{{ $t('receipt.payment') }}</th><th>{{ $t('common.items') }}</th><th style="text-align:end;">{{ $t('common.total') }}</th><th v-if="showProfit" style="text-align:end;">{{ $t('sales.profit') }}</th><th></th></tr></thead>
           <tbody>
             <tr v-for="s in store.sales" :key="s.id">
               <td style="font-family:'JetBrains Mono',monospace;font-size:.8rem;color:#6b7280;">{{ store.fmt(s.sale_date) }}</td>
@@ -75,9 +82,10 @@
               <td><span class="badge badge-blue" style="font-size:.65rem;">{{ $te('paymentMethods', s.payment_method) }}</span></td>
               <td style="font-size:.8rem;color:#6b7280;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ s.details?.map(d=>d.product?.name).join(', ') }}</td>
               <td style="text-align:end;font-family:'JetBrains Mono',monospace;font-weight:700;color:#16a34a;">{{ fmtMoney(s.total_amount) }}</td>
+              <td v-if="showProfit" style="text-align:end;font-family:'JetBrains Mono',monospace;font-weight:700;" :style="{ color: s.profit == null ? '#9ca3af' : s.profit < 0 ? '#dc2626' : '#2563eb' }" :title="s.profit == null ? $t('sales.profitUnknown') : ''">{{ s.profit == null ? '—' : fmtMoney(s.profit) }}</td>
               <td style="text-align:end;"><button class="btn btn-outline btn-xs" @click="receiptSale=s" :title="$t('sales.receiptTitle')"><Printer size="1em" /> {{ $t('receipt.short') }}</button></td>
             </tr>
-            <tr v-if="!store.sales.length"><td colspan="7" style="text-align:center;padding:24px;color:#6b7280;">{{ $t('sales.none') }}</td></tr>
+            <tr v-if="!store.sales.length"><td :colspan="showProfit ? 8 : 7" style="text-align:center;padding:24px;color:#6b7280;">{{ $t('sales.none') }}</td></tr>
           </tbody>
         </table>
       </div>
@@ -96,11 +104,15 @@ import { useToastStore }  from '../stores/toast.js'
 import { saleApi } from '../services/api.js'
 import { t } from '../i18n/index.js'
 import { fmtMoney, currentCurrency } from '../utils/money.js'
+import { canSeeProfit } from '../utils/profit.js'
 import { fmtStock, mainUnitOf, sellableUnits, unitPrice } from '../utils/units.js'
 const store=usePharmaStore(); const toast=useToastStore()
 const search=ref(''); const filterCat=ref(''); const cart=ref([]); const client=ref(''); const paymentMethod=ref('CASH'); const discount=ref(0); const saving=ref(false); const caTotal=ref(0); const receiptSale=ref(null)
 const subtotal = computed(() => cart.value.reduce((s,i)=>s+i.qty*i.price,0))
 const total    = computed(() => Math.max(0,subtotal.value-discount.value))
+// Bénéfice du mois (ventes dont le coût des lots est connu) et nombre de ventes sans coût, non comptées
+const profitMonth = ref(0); const profitUnknown = ref(0)
+const showProfit  = canSeeProfit() // admin et gérant seulement
 // Une ligne par produit et par unité (1 boîte + 2 plaquettes = 2 lignes) ; size = unités de base dans l'unité.
 // Le stock (en unités de base) est vérifié sur toutes les lignes du produit.
 const usedStock = pid => cart.value.filter(i=>i.pid===pid).reduce((s,i)=>s+i.qty*i.size,0)
@@ -115,7 +127,7 @@ function incQ(i) { const it=cart.value[i]; const p=store.products.find(p=>p.id==
 function decQ(i) { if(cart.value[i].qty<=1)cart.value.splice(i,1); else cart.value[i].qty-- }
 let dt; function debouncedFetch(){clearTimeout(dt);dt=setTimeout(fetchProds,350)}
 async function fetchProds() { await store.fetchProducts({pageSize:100,search:search.value||undefined,categoryId:filterCat.value||undefined}) }
-async function fetchSales() { await store.fetchSales({pageSize:20}); try{const r=await saleApi.stats();caTotal.value=r.data?.caMonth??0}catch{} }
+async function fetchSales() { await store.fetchSales({pageSize:20}); try{const r=await saleApi.stats();caTotal.value=r.data?.caMonth??0;profitMonth.value=r.data?.profitMonth??0;profitUnknown.value=r.data?.profitMonthUnknown??0}catch{} }
 async function confirmSale() {
   if(!cart.value.length)return; saving.value=true
   try { const r=await store.createSale({items:cart.value.map(i=>({productId:i.pid,quantity:i.qty,price:i.price,unit:i.unit})),customer:client.value||t('receipt.walkIn'),payment_method:paymentMethod.value,discount:discount.value}); receiptSale.value=r.data; toast.success(`${t('sales.saved')} — ${fmtMoney(total.value)}`); cart.value=[]; client.value=''; discount.value=0; fetchSales() } catch(e){toast.error(e.message)} finally{saving.value=false}

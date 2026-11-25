@@ -60,8 +60,10 @@ import { Receipt, Printer, X } from 'lucide-vue-next'
 import { ref, computed } from 'vue'
 import { useAuthStore } from '../stores/auth.js'
 import { pharmacyLogoUrl } from '../utils/logo.js'
-import { t, fmtDateTime, locale, isRtl } from '../i18n/index.js'
+import { t, fmtDateTime } from '../i18n/index.js'
 import { fmtMoney } from '../utils/money.js'
+import { printTicket } from '../utils/ticket.js'
+import '../assets/ticket.css'
 
 // `sale` : une vente, ou une commande en ligne ramenée au même format (voir CommandesEnLigne.vue)
 const props = defineProps({
@@ -81,55 +83,5 @@ const subtotal = computed(() => (props.sale?.details || []).reduce((s, d) => s +
 const money   = v => fmtMoney(v, { fixed: true })
 const fmtDate = d => fmtDateTime(d || new Date(), { dateStyle: 'short', timeStyle: 'short' })
 
-// Imprime uniquement le ticket, dans une iframe isolée des styles de l'application
-function print() {
-  const frame = document.createElement('iframe')
-  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;'
-  document.body.appendChild(frame)
-  const doc = frame.contentDocument
-  doc.open()
-  doc.write(`<!doctype html><html lang="${locale.value}" dir="${isRtl() ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><title>${t('receipt.short')} ${props.sale.invoice_number}</title>
-    <style>@page{size:80mm auto;margin:4mm}body{margin:0}${TICKET_CSS}</style></head>
-    <body>${ticket.value.outerHTML}</body></html>`)
-  doc.close()
-  frame.contentWindow.focus()
-  // Wait for the logo (if any) so it is not missing from the printed ticket
-  const images = [...doc.images].map(img => img.complete ? null : new Promise(r => { img.onload = img.onerror = r }))
-  Promise.all(images).then(() => setTimeout(() => {
-    frame.contentWindow.print()
-    setTimeout(() => frame.remove(), 1000)
-  }, 100))
-}
-
-const TICKET_CSS = `
-.ticket{width:72mm;background:#fff;color:#111;font-family:'Courier New',monospace;font-size:12px;line-height:1.45;padding:12px;box-sizing:border-box}
-.t-center{text-align:center}
-.t-shop{font-size:15px;font-weight:700;text-transform:uppercase;margin-bottom:2px}
-.t-logo{display:block;max-width:40mm;max-height:20mm;margin:0 auto 6px;object-fit:contain}
-.t-muted{color:#555;font-size:11px}
-.t-mono{font-family:'Courier New',monospace;white-space:nowrap}
-.t-sep{border-top:1px dashed #999;margin:8px 0}
-.t-row{display:flex;justify-content:space-between;gap:8px}
-.t-row span:last-child{text-align:end}
-.t-total{font-size:15px;font-weight:700;margin:4px 0}
-.t-items{width:100%;border-collapse:collapse;font-size:12px}
-.t-items th{font-size:11px;font-weight:700;border-bottom:1px solid #ccc;padding-bottom:3px}
-.t-item-name{font-weight:700;padding-top:4px}
-`
+const print = () => printTicket(ticket.value, `${t('receipt.short')} ${props.sale.invoice_number}`)
 </script>
-
-<style>
-.ticket{width:72mm;background:#fff;color:#111;font-family:'Courier New',monospace;font-size:12px;line-height:1.45;padding:12px;box-sizing:border-box;box-shadow:0 2px 10px rgba(0,0,0,.12)}
-.ticket .t-center{text-align:center}
-.ticket .t-shop{font-size:15px;font-weight:700;text-transform:uppercase;margin-bottom:2px}
-.ticket .t-logo{display:block;max-width:40mm;max-height:20mm;margin:0 auto 6px;object-fit:contain}
-.ticket .t-muted{color:#555;font-size:11px}
-.ticket .t-mono{font-family:'Courier New',monospace;white-space:nowrap}
-.ticket .t-sep{border-top:1px dashed #999;margin:8px 0}
-.ticket .t-row{display:flex;justify-content:space-between;gap:8px}
-.ticket .t-row span:last-child{text-align:end}
-.ticket .t-total{font-size:15px;font-weight:700;margin:4px 0}
-.ticket .t-items{width:100%;border-collapse:collapse;font-size:12px}
-.ticket .t-items th{font-size:11px;font-weight:700;border-bottom:1px solid #ccc;padding-bottom:3px}
-.ticket .t-item-name{font-weight:700;padding-top:4px}
-</style>

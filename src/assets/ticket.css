@@ -1,0 +1,17 @@
+/* Ticket 80 mm (reçu de vente, bon de réception) : à l'écran et à l'impression (src/utils/ticket.js) */
+.ticket{width:72mm;background:#fff;color:#111;font-family:'Courier New',monospace;font-size:12px;line-height:1.45;padding:12px;box-sizing:border-box;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+.ticket .t-center{text-align:center}
+.ticket .t-shop{font-size:15px;font-weight:700;text-transform:uppercase;margin-bottom:2px}
+.ticket .t-logo{display:block;max-width:40mm;max-height:20mm;margin:0 auto 6px;object-fit:contain}
+.ticket .t-muted{color:#555;font-size:11px}
+.ticket .t-mono{font-family:'Courier New',monospace;white-space:nowrap}
+.ticket .t-sep{border-top:1px dashed #999;margin:8px 0}
+.ticket .t-row{display:flex;justify-content:space-between;gap:8px}
+.ticket .t-row span:last-child{text-align:end}
+.ticket .t-total{font-size:15px;font-weight:700;margin:4px 0}
+.ticket .t-items{width:100%;border-collapse:collapse;font-size:12px}
+.ticket .t-items th{font-size:11px;font-weight:700;border-bottom:1px solid #ccc;padding-bottom:3px}
+.ticket .t-item-name{font-weight:700;padding-top:4px}
+.ticket .t-sign{display:flex;gap:10px;margin-top:6px}
+.ticket .t-sign > div{flex:1;text-align:center;font-size:11px}
+.ticket .t-sign-box{height:40px;border-bottom:1px solid #999;margin-bottom:3px}
