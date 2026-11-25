@@ -31,6 +31,13 @@ export default {
     print:             ['Imprimer', 'Print', 'طباعة'],
     refresh:           ['Actualiser', 'Refresh', 'تحديث'],
     reset:             ['Réinit.', 'Reset', 'إعادة تعيين'],
+    // Pagination des tableaux (components/Pager.vue)
+    range:             ['{from}–{to} sur {total}', '{from}–{to} of {total}', '{from}–{to} من {total}'],
+    perPage:           ['Par page', 'Per page', 'لكل صفحة'],
+    firstPage:         ['Première page', 'First page', 'الصفحة الأولى'],
+    prevPage:          ['Page précédente', 'Previous page', 'الصفحة السابقة'],
+    nextPage:          ['Page suivante', 'Next page', 'الصفحة التالية'],
+    lastPage:          ['Dernière page', 'Last page', 'الصفحة الأخيرة'],
     choose:            ['Choisir', 'Choose', 'اختر'],
     see:               ['Voir →', 'View →', 'عرض ←'],
     seeAll:            ['Voir tout →', 'View all →', 'عرض الكل ←'],

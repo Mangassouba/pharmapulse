@@ -29,11 +29,7 @@
           </tbody>
         </table>
       </div>
-      <div v-if="meta.totalPages>1" class="pagination">
-        <button class="page-btn" @click="page--;fetchData()" :disabled="page===1">‹</button>
-        <span style="font-size:.85rem;color:#6b7280;">{{ page }} / {{ meta.totalPages }}</span>
-        <button class="page-btn" @click="page++;fetchData()" :disabled="page>=meta.totalPages">›</button>
-      </div>
+      <Pager v-model:page="page" v-model:page-size="pageSize" :total="meta.total" @change="fetchData"/>
     </div>
 
     <!-- Activité des pharmacies -->
@@ -97,16 +93,14 @@
           </tbody>
         </table>
       </div>
-      <div v-if="pMeta.totalPages>1" class="pagination">
-        <button class="page-btn" @click="pPage--;fetchPharmacyLogs()" :disabled="pPage===1">‹</button>
-        <span style="font-size:.85rem;color:#6b7280;">{{ pPage }} / {{ pMeta.totalPages }}</span>
-        <button class="page-btn" @click="pPage++;fetchPharmacyLogs()" :disabled="pPage>=pMeta.totalPages">›</button>
-      </div>
+      <Pager v-model:page="pPage" v-model:page-size="pPageSize" :total="pMeta.total" @change="fetchPharmacyLogs"/>
     </div>
   </div>
 </template>
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
+import Pager from '../../components/Pager.vue'
+import { usePageSize } from '../../utils/paging.js'
 import { Shield, Hospital, ChevronDown, ChevronUp, RotateCcw } from 'lucide-vue-next'
 import { superApi } from '../../services/api.js'
 import { useToastStore } from '../../stores/toast.js'
@@ -121,14 +115,14 @@ const tabs = [
 const tab = ref('admins')
 
 // ── Actions SuperAdmin ──
-const logs = ref([]); const meta = ref({ total:0,totalPages:1 }); const loading = ref(false); const page = ref(1)
+const logs = ref([]); const meta = ref({ total:0,totalPages:1 }); const loading = ref(false); const page = ref(1); const pageSize = usePageSize('super-logs')
 async function fetchData() {
   loading.value = true
-  try { const r = await superApi.getLogs({ page:page.value, pageSize:25 }); logs.value=r.data; meta.value=r.meta } catch(e) { toast.error(e.message) } finally { loading.value=false }
+  try { const r = await superApi.getLogs({ page:page.value, pageSize:pageSize.value }); logs.value=r.data; meta.value=r.meta } catch(e) { toast.error(e.message) } finally { loading.value=false }
 }
 
 // ── Activité des pharmacies (chargée au premier affichage de l'onglet) ──
-const pLogs = ref([]); const pMeta = ref({ total:0,totalPages:1 }); const pLoading = ref(false); const pPage = ref(1)
+const pLogs = ref([]); const pMeta = ref({ total:0,totalPages:1 }); const pLoading = ref(false); const pPage = ref(1); const pPageSize = usePageSize('super-pharmacy-logs')
 const options = ref({ actions: [], pharmacies: [] })
 const filters = ref({ pharmacyId: '', action: '', from: '', to: '' })
 const open    = ref(new Set())
@@ -139,7 +133,7 @@ async function fetchPharmacyLogs() {
   pLoading.value = true
   open.value = new Set()
   try {
-    const params = { page: pPage.value, pageSize: 25 }
+    const params = { page: pPage.value, pageSize: pPageSize.value }
     for (const [k, v] of Object.entries(filters.value)) if (v) params[k] = v
     const r = await superApi.getPharmacyLogs(params)
     pLogs.value = r.data; pMeta.value = r.meta

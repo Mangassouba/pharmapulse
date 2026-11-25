@@ -26,29 +26,28 @@
           </tbody>
         </table>
       </div>
-      <div v-if="meta.totalPages>1" class="pagination">
-        <button class="page-btn" @click="page--;fetchData()" :disabled="page===1">‹</button>
-        <span style="font-size:.85rem;color:#6b7280;">{{ page }} / {{ meta.totalPages }}</span>
-        <button class="page-btn" @click="page++;fetchData()" :disabled="page>=meta.totalPages">›</button>
-      </div>
+      <Pager v-model:page="page" v-model:page-size="pageSize" :total="meta.total" @change="fetchData"/>
     </div>
   </div>
 </template>
 <script setup>
 import { Search, Users } from 'lucide-vue-next'
 import { ref, onMounted } from 'vue'
+import Pager from '../../components/Pager.vue'
+import { usePageSize } from '../../utils/paging.js'
 import { superApi } from '../../services/api.js'
 import { useToastStore } from '../../stores/toast.js'
 import { fmtDate } from '../../i18n/index.js'
 const toast = useToastStore()
 const users = ref([]); const meta = ref({ total:0,totalPages:1 }); const loading = ref(false)
 const search = ref(''); const filterRole = ref(''); const filterStatus = ref(''); const page = ref(1)
+const pageSize = usePageSize('super-users')
 const fmt = d => fmtDate(d)
 const roleClass = r => ({ ADMIN:'badge-red', MANAGER:'badge-blue', CAISSIER:'badge-green', STOCK_MANAGER:'badge-purple' }[r]||'badge-gray')
 let dt; function debouncedFetch() { clearTimeout(dt); dt=setTimeout(fetchData,380) }
 async function fetchData() {
   loading.value = true
-  try { const r = await superApi.listUsers({ page:page.value, pageSize:20, search:search.value||undefined, role:filterRole.value||undefined, status:filterStatus.value||undefined }); users.value=r.data; meta.value=r.meta } catch(e) { toast.error(e.message) } finally { loading.value=false }
+  try { const r = await superApi.listUsers({ page:page.value, pageSize:pageSize.value, search:search.value||undefined, role:filterRole.value||undefined, status:filterStatus.value||undefined }); users.value=r.data; meta.value=r.meta } catch(e) { toast.error(e.message) } finally { loading.value=false }
 }
 onMounted(fetchData)
 </script>

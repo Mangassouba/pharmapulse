@@ -64,7 +64,7 @@
               <th>{{ $t('subscription.reference') }}</th>
             </tr></thead>
             <tbody>
-              <tr v-for="p in sub.payments" :key="p.id">
+              <tr v-for="p in payRows" :key="p.id">
                 <td>{{ fmt(p.paid_at) }}</td>
                 <td class="mono-ltr" style="font-weight:600;">{{ fmtNum(p.amount) }} {{ p.currency }}</td>
                 <td>{{ fmt(p.period_start) }} → {{ fmt(p.period_end) }}</td>
@@ -73,6 +73,7 @@
               </tr>
             </tbody>
           </table>
+          <Pager v-model:page="payPage" v-model:page-size="payPageSize" :total="payTotal"/>
         </div>
       </div>
     </template>
@@ -82,12 +83,16 @@
 <script setup>
 import { CreditCard, Copy, Check } from 'lucide-vue-next'
 import { ref, computed, onMounted } from 'vue'
+import Pager from './Pager.vue'
+import { usePaged } from '../utils/paging.js'
 import { useAuthStore } from '../stores/auth.js'
 import { fmtNum, fmtDate } from '../i18n/index.js'
 import { PAYMENT_NUMBER, PAYMENT_METHODS, MONTHLY_PRICE, CURRENCY } from '../config/payment.js'
 
 const auth    = useAuthStore()
 const sub     = computed(() => auth.subscription)
+// Historique des paiements de l'abonnement, paginé dans le navigateur
+const { page: payPage, pageSize: payPageSize, total: payTotal, rows: payRows } = usePaged(computed(() => sub.value?.payments || []), 'subscription-payments', 10)
 const isAdmin = computed(() => auth.user?.role === 'ADMIN')
 const loading = ref(false)
 const error   = ref('')

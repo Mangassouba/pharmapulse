@@ -68,11 +68,7 @@
           </tbody>
         </table>
       </div>
-      <div v-if="meta.totalPages>1" class="pagination">
-        <button class="page-btn" @click="page--;fetchData()" :disabled="page===1">‹</button>
-        <span style="font-size:.85rem;color:#6b7280;">{{ page }} / {{ meta.totalPages }}</span>
-        <button class="page-btn" @click="page++;fetchData()" :disabled="page>=meta.totalPages">›</button>
-      </div>
+      <Pager v-model:page="page" v-model:page-size="pageSize" :total="meta.total" @change="fetchData"/>
     </div>
 
     <!-- ── DETAIL MODAL ── -->
@@ -99,7 +95,7 @@
             <table class="tbl" style="font-size:.82rem;margin-bottom:14px;">
               <thead><tr><th>{{ $t('common.name') }}</th><th>{{ $t('common.email') }}</th><th>{{ $t('users.role') }}</th><th>{{ $t('common.status') }}</th><th>{{ $t('users.lastLogin') }}</th></tr></thead>
               <tbody>
-                <tr v-for="u in detailPh.users" :key="u.id">
+                <tr v-for="u in phUserRows" :key="u.id">
                   <td style="font-weight:600;">{{ u.name }}</td>
                   <td style="color:#6b7280;">{{ u.email }}</td>
                   <td><span class="badge" :class="{ADMIN:'badge-red',MANAGER:'badge-blue',CAISSIER:'badge-green',STOCK_MANAGER:'badge-purple'}[u.role]||'badge-gray'" style="font-size:.65rem;">{{ $te('roles', u.role) }}</span></td>
@@ -108,13 +104,14 @@
                 </tr>
               </tbody>
             </table>
+            <Pager v-model:page="phUserPage" v-model:page-size="phUserPageSize" :total="phUserTotal" style="margin-bottom:14px;"/>
             <!-- Payments -->
             <div v-if="detailPh.subscription?.payments?.length">
               <h4 style="font-weight:700;font-size:.875rem;margin:0 0 8px;">{{ $t('super.ph.paymentHistory') }}</h4>
               <table class="tbl" style="font-size:.82rem;">
                 <thead><tr><th>{{ $t('common.date') }}</th><th>{{ $t('super.ph.amount') }}</th><th>{{ $t('super.ph.method') }}</th><th>{{ $t('super.ph.period') }}</th></tr></thead>
                 <tbody>
-                  <tr v-for="pay in detailPh.subscription.payments" :key="pay.id">
+                  <tr v-for="pay in phPayRows" :key="pay.id">
                     <td style="font-family:'JetBrains Mono',monospace;font-size:.78rem;color:#6b7280;">{{ fmtDate(pay.paid_at) }}</td>
                     <td style="font-family:'JetBrains Mono',monospace;font-weight:700;color:#7c3aed;">{{ fmtMoney(pay.amount, { currency: pay.currency || CURRENCY }) }}</td>
                     <td>{{ $te('paymentMethods', pay.method) }}</td>
@@ -122,6 +119,7 @@
                   </tr>
                 </tbody>
               </table>
+              <Pager v-model:page="phPayPage" v-model:page-size="phPayPageSize" :total="phPayTotal"/>
             </div>
           </div>
           <div class="modal-ft"><button class="btn btn-outline" @click="detailPh=null">{{ $t('common.close') }}</button><button class="btn btn-purple" @click="openRenew(detailPh);detailPh=null"><RefreshCw size="1em" /> {{ $t('super.ph.renew') }}</button></div>
@@ -258,6 +256,8 @@
 <script setup>
 import { Search, Hospital, CircleCheck, CircleX, TriangleAlert, Eye, Ban, RefreshCw, X, Trash2, RotateCcw, Pencil } from 'lucide-vue-next'
 import { ref, computed, onMounted } from 'vue'
+import Pager from '../../components/Pager.vue'
+import { usePageSize, usePaged } from '../../utils/paging.js'
 import { superApi }         from '../../services/api.js'
 import { useToastStore }    from '../../stores/toast.js'
 import { useSuperAdminStore } from '../../stores/superAdmin.js'
@@ -274,7 +274,12 @@ const superStore = useSuperAdminStore()
 
 const pharmacies = ref([]); const meta = ref({ total:0, totalPages:1 }); const loading = ref(false)
 const search = ref(''); const filterStatus = ref(''); const page = ref(1)
+const pageSize = usePageSize('super-pharmacies')
 const detailPh = ref(null)
+// Fiche d'une pharmacie : utilisateurs et paiements paginés dans le navigateur, page 1 à chaque ouverture
+const { page: phUserPage, pageSize: phUserPageSize, total: phUserTotal, rows: phUserRows } = usePaged(computed(() => detailPh.value?.users || []), 'super-ph-users', 10)
+const { page: phPayPage, pageSize: phPayPageSize, total: phPayTotal, rows: phPayRows } = usePaged(computed(() => detailPh.value?.subscription?.payments || []), 'super-ph-payments', 10)
+watch(detailPh, () => { phUserPage.value = 1; phPayPage.value = 1 })
 const showCreate = ref(false); const cSaving = ref(false); const cErr = ref('')
 const suspendTarget = ref(null); const suspendReason = ref(''); const sSaving = ref(false)
 const renewTarget = ref(null); const rSaving = ref(false)
@@ -313,7 +318,7 @@ async function fetchData() {
   loading.value = true
   try {
     const deleted = filterStatus.value === 'DELETED'
-    const r = await superApi.listPharmacies({ page: page.value, pageSize: 20, search: search.value || undefined, status: deleted ? undefined : filterStatus.value || undefined, deleted: deleted || undefined })
+    const r = await superApi.listPharmacies({ page: page.value, pageSize:pageSize.value, search: search.value || undefined, status: deleted ? undefined : filterStatus.value || undefined, deleted: deleted || undefined })
     pharmacies.value = r.data; meta.value = r.meta
   } catch(e) { toast.error(e.message) } finally { loading.value = false }
 }

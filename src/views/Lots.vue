@@ -37,11 +37,7 @@
           </tbody>
         </table>
       </div>
-      <div v-if="meta.totalPages>1" class="pagination">
-        <button class="page-btn" @click="page--;fetchData()" :disabled="page===1">‹</button>
-        <span style="font-size:.85rem;color:#6b7280;">{{ page }} / {{ meta.totalPages }}</span>
-        <button class="page-btn" @click="page++;fetchData()" :disabled="page>=meta.totalPages">›</button>
-      </div>
+      <Pager v-model:page="page" v-model:page-size="pageSize" :total="meta.total" @change="fetchData"/>
     </div>
     <Teleport to="body">
       <div v-if="showModal" class="modal-bg" @click.self="showModal=false">
@@ -68,6 +64,8 @@
 <script setup>
 import { CalendarClock, X, CircleX } from 'lucide-vue-next'
 import { ref, computed, watch, onMounted } from 'vue'
+import Pager from '../components/Pager.vue'
+import { usePageSize } from '../utils/paging.js'
 import { usePharmaStore } from '../stores/pharma.js'
 import { useToastStore }  from '../stores/toast.js'
 import { batchApi } from '../services/api.js'
@@ -77,6 +75,7 @@ import { fmtMoney, currentCurrency, roundMoney } from '../utils/money.js'
 const store=usePharmaStore(); const toast=useToastStore()
 const batches=ref([]); const meta=ref({totalPages:1}); const loading=ref(false)
 const filterStatus=ref(''); const filterProd=ref(''); const filterExpiring=ref(false); const page=ref(1)
+const pageSize = usePageSize('batches')
 const showModal=ref(false); const saving=ref(false); const formErr=ref('')
 const form=ref({productId:'',number:'',quantity:0,expiration_date:'',manufacturing_date:''})
 const expiringCount=computed(()=>batches.value.filter(b=>isExpiringSoon(b)).length)
@@ -84,7 +83,7 @@ const daysLeft=d=>Math.max(0,Math.floor((new Date(d)-new Date())/86400000))
 const isExpiringSoon=b=>b.status==='ACTIVE'&&daysLeft(b.expiration_date)<=30&&daysLeft(b.expiration_date)>0
 async function fetchData(){
   loading.value=true
-  try{const p={page:page.value,pageSize:20,status:filterStatus.value||undefined,productId:filterProd.value||undefined};if(filterExpiring.value)p.expiringSoon='true';const r=await batchApi.list(p);batches.value=r.data;meta.value=r.meta}catch(e){toast.error(e.message)}finally{loading.value=false}
+  try{const p={page:page.value,pageSize:pageSize.value,status:filterStatus.value||undefined,productId:filterProd.value||undefined};if(filterExpiring.value)p.expiringSoon='true';const r=await batchApi.list(p);batches.value=r.data;meta.value=r.meta}catch(e){toast.error(e.message)}finally{loading.value=false}
 }
 function openAdd(){form.value={productId:'',number:'',quantity:0,unit:'',price:null,expiration_date:'',manufacturing_date:''};formErr.value='';showModal.value=true}
 // Coût d'une unité principale (boîte) du lot, à partir du coût par unité de base

@@ -15,7 +15,7 @@
         <table class="tbl">
           <thead><tr><th>{{ $t('common.product') }}</th><th>{{ $t('inventory.systemStock') }}</th><th>{{ $t('inventory.realStock') }}</th><th>{{ $t('inventory.gap') }}</th><th>{{ $t('common.note') }}</th><th>{{ $t('common.action') }}</th></tr></thead>
           <tbody>
-            <tr v-for="p in filtered" :key="p.id" :style="rows[p.id]?.dirty?'background:#f0fdf4':''">
+            <tr v-for="p in sheetRows" :key="p.id" :style="rows[p.id]?.dirty?'background:#f0fdf4':''">
               <td><div style="font-weight:600;">{{ p.name }}</div><div style="font-size:.72rem;color:#6b7280;">{{ $te('unitTypes', p.unit_type) }}</div></td>
               <td style="font-family:'JetBrains Mono',monospace;font-weight:700;" :style="{color:p.stock===0?'#dc2626':p.stock<p.threshold?'#ca8a04':'#111827'}">{{ fmtStock(p) }}</td>
               <td>
@@ -44,6 +44,8 @@
           </tbody>
         </table>
       </div>
+      <!-- Feuille de comptage paginée dans le navigateur : les saisies des autres pages sont gardées -->
+      <Pager v-model:page="sheetPage" v-model:page-size="sheetPageSize" :total="sheetTotal"/>
     </div>
     <!-- Recent -->
     <div class="card">
@@ -64,12 +66,15 @@
           </tbody>
         </table>
       </div>
+      <Pager v-model:page="histPage" v-model:page-size="histPageSize" :total="store.invMeta.total" @change="fetchHistory"/>
     </div>
   </div>
 </template>
 <script setup>
 import { ClipboardList, Search, Check, CircleCheck } from 'lucide-vue-next'
 import { ref, computed, onMounted, watch } from 'vue'
+import Pager from '../components/Pager.vue'
+import { usePaged, usePageSize } from '../utils/paging.js'
 import { usePharmaStore } from '../stores/pharma.js'
 import { useToastStore }  from '../stores/toast.js'
 import { batchApi } from '../services/api.js'
@@ -98,18 +103,24 @@ const filtered=computed(()=>{
     return mQ&&mS
   })
 })
+// Feuille de comptage : paginée dans le navigateur ; une recherche ou un filtre ramène à la page 1
+const { page: sheetPage, pageSize: sheetPageSize, total: sheetTotal, rows: sheetRows } = usePaged(filtered, 'inventory-sheet')
+watch([search, filterStatus], () => { sheetPage.value = 1 })
+// Derniers ajustements : paginés par l'API
+const histPage = ref(1); const histPageSize = usePageSize('inventory-history', 10)
+const fetchHistory = () => store.fetchInventories({ page: histPage.value, pageSize: histPageSize.value })
 const pendingCount=computed(()=>store.products.filter(p=>rows.value[p.id]?.dirty&&rows.value[p.id]?.real!==p.stock).length)
 const diff=p=>{const r=rows.value[p.id]?.real;return(typeof r==='number')?r-p.stock:NaN}
 function autoFill(){store.products.forEach(p=>{if(rows.value[p.id])rows.value[p.id]=freshRow(p,p.stock)})}
 async function applyOne(p){
   const row=rows.value[p.id];if(!row||row.real===undefined)return
-  try{await store.applyInventory([itemOf(p)]);toast.success(`"${p.name}" → ${productUnitsOf(p).length>1?fmtQty(p,row.real):t('common.units', { n: row.real })}`);rows.value[p.id]=freshRow(p,row.real);delete lots.value[p.id];await store.fetchInventories({pageSize:20})}catch(e){toast.error(e.message)}
+  try{await store.applyInventory([itemOf(p)]);toast.success(`"${p.name}" → ${productUnitsOf(p).length>1?fmtQty(p,row.real):t('common.units', { n: row.real })}`);rows.value[p.id]=freshRow(p,row.real);delete lots.value[p.id];await fetchHistory()}catch(e){toast.error(e.message)}
 }
 async function applyAll(){
   const changed=store.products.filter(p=>rows.value[p.id]?.dirty&&rows.value[p.id]?.real!==p.stock)
   const items=changed.map(itemOf)
   if(!items.length)return;applying.value=true
-  try{await store.applyInventory(items);toast.success(t('inventory.applied', { n: items.length }));changed.forEach(p=>{rows.value[p.id]=freshRow(p,rows.value[p.id].real);delete lots.value[p.id]});await store.fetchInventories({pageSize:20})}catch(e){toast.error(e.message)}finally{applying.value=false}
+  try{await store.applyInventory(items);toast.success(t('inventory.applied', { n: items.length }));changed.forEach(p=>{rows.value[p.id]=freshRow(p,rows.value[p.id].real);delete lots.value[p.id]});await fetchHistory()}catch(e){toast.error(e.message)}finally{applying.value=false}
 }
-onMounted(async()=>{await store.fetchProducts({pageSize:100});await store.fetchInventories({pageSize:20});initRows()})
+onMounted(async()=>{await store.fetchProducts({pageSize:100});await fetchHistory();initRows()})
 </script>

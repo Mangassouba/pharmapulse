@@ -76,9 +76,6 @@
         <select v-model="hPayment" class="inp" style="width:150px;" @change="refetch"><option value="">{{ $t('sales.allPayments') }}</option><option v-for="m in PAYMENT_METHODS" :key="m" :value="m">{{ $t('paymentMethods.' + m) }}</option></select>
         <input v-model="hFrom" type="date" class="inp" style="width:145px;" :title="$t('sales.dateFrom')" @change="refetch"/>
         <input v-model="hTo" type="date" class="inp" style="width:145px;" :title="$t('sales.dateTo')" @change="refetch"/>
-        <label style="display:flex;align-items:center;gap:6px;font-size:.8rem;color:#6b7280;white-space:nowrap;">{{ $t('sales.perPage') }}
-          <select v-model.number="pageSize" class="inp" style="width:75px;" @change="refetch"><option v-for="n in PAGE_SIZES" :key="n" :value="n">{{ n }}</option></select>
-        </label>
         <button v-if="hasFilters" class="btn btn-outline btn-sm" @click="resetFilters">↺ {{ $t('common.reset') }}</button>
       </div>
       <div v-if="store.isBusy('sales')" class="loading-box"><div class="spinner"></div></div>
@@ -100,17 +97,7 @@
           </tbody>
         </table>
       </div>
-      <!-- Pagination : « 21–40 sur 57 » et pages précédente / suivante -->
-      <div v-if="meta.total > 0" class="pagination" style="justify-content:space-between;flex-wrap:wrap;">
-        <span style="font-size:.8rem;color:#6b7280;">{{ $t('sales.range', { from: rangeFrom, to: rangeTo, total: meta.total }) }}</span>
-        <div v-if="meta.totalPages > 1" style="display:flex;align-items:center;gap:8px;">
-          <button class="page-btn" @click="goTo(1)" :disabled="page===1">«</button>
-          <button class="page-btn" @click="goTo(page-1)" :disabled="page===1">‹</button>
-          <span style="font-size:.85rem;color:#6b7280;">{{ page }} / {{ meta.totalPages }}</span>
-          <button class="page-btn" @click="goTo(page+1)" :disabled="page>=meta.totalPages">›</button>
-          <button class="page-btn" @click="goTo(meta.totalPages)" :disabled="page>=meta.totalPages">»</button>
-        </div>
-      </div>
+      <Pager v-model:page="page" v-model:page-size="pageSize" :total="meta.total" @change="fetchHistory"/>
     </div>
 
     <SaleReceipt :sale="receiptSale" @close="receiptSale=null" />
@@ -119,6 +106,8 @@
 <script setup>
 import { Search, ShoppingCart, Trash2, X, Printer, Globe } from 'lucide-vue-next'
 import SaleReceipt from '../components/SaleReceipt.vue'
+import Pager from '../components/Pager.vue'
+import { usePageSize, pageOverflow } from '../utils/paging.js'
 import ProductImage from '../components/ProductImage.vue'
 import { ref, computed, onMounted } from 'vue'
 import { usePharmaStore } from '../stores/pharma.js'
@@ -151,27 +140,21 @@ let dt; function debouncedFetch(){clearTimeout(dt);dt=setTimeout(fetchProds,350)
 async function fetchProds() { await store.fetchProducts({pageSize:100,search:search.value||undefined,categoryId:filterCat.value||undefined}) }
 // ── Historique : filtres, taille de page, pagination (filtrés et paginés par l'API) ──
 const PAYMENT_METHODS = ['CASH','CARD','TRANSFER','INSURANCE']
-const PAGE_SIZES = [10, 20, 50, 100]
 const hSearch=ref(''); const hPayment=ref(''); const hFrom=ref(''); const hTo=ref(''); const page=ref(1)
-const pageSize = ref(readPageSize())
+const pageSize = usePageSize('sales')
 const meta      = computed(() => store.salesMeta || { total: 0, totalPages: 1 })
-const rangeFrom = computed(() => meta.value.total ? (page.value - 1) * pageSize.value + 1 : 0)
-const rangeTo   = computed(() => Math.min(page.value * pageSize.value, meta.value.total))
 const hasFilters = computed(() => !!(hSearch.value || hPayment.value || hFrom.value || hTo.value))
-// Taille de page retenue pour ce navigateur (confort seulement : 20 si rien ou stockage indisponible)
-function readPageSize() { try { const n = Number(localStorage.getItem('pharma_sales_page_size')); return PAGE_SIZES.includes(n) ? n : 20 } catch { return 20 } }
 async function fetchHistory() {
   await store.fetchSales({
     page: page.value, pageSize: pageSize.value,
     search: hSearch.value.trim() || undefined, payment_method: hPayment.value || undefined,
     dateFrom: hFrom.value || undefined, dateTo: hTo.value || undefined,
   })
-  // Page devenue vide (dernière vente filtrée, taille changée) : revenir à la dernière page existante
-  if (page.value > 1 && page.value > meta.value.totalPages) { page.value = Math.max(1, meta.value.totalPages); return fetchHistory() }
+  // Page devenue vide (dernière vente filtrée) : revenir à la dernière page existante
+  const last = pageOverflow(page.value, meta.value); if (last) { page.value = last; return fetchHistory() }
 }
-// Un filtre ou la taille de page change : on repart de la page 1
-function refetch() { try { localStorage.setItem('pharma_sales_page_size', String(pageSize.value)) } catch {} page.value = 1; fetchHistory() }
-function goTo(n) { page.value = Math.min(Math.max(1, n), meta.value.totalPages || 1); fetchHistory() }
+// Un filtre change : on repart de la page 1
+function refetch() { page.value = 1; fetchHistory() }
 function resetFilters() { hSearch.value=''; hPayment.value=''; hFrom.value=''; hTo.value=''; refetch() }
 let ht; function debouncedHistory(){ clearTimeout(ht); ht=setTimeout(refetch,350) }
 async function fetchStats() { try{const r=await saleApi.stats();caTotal.value=r.data?.caMonth??0;profitMonth.value=r.data?.profitMonth??0;profitUnknown.value=r.data?.profitMonthUnknown??0}catch{} }

@@ -33,24 +33,23 @@
           </tbody>
         </table>
       </div>
-      <div v-if="store.movMeta.totalPages>1" class="pagination">
-        <button class="page-btn" @click="page--;fetchData()" :disabled="page===1">‹</button>
-        <span style="font-size:.85rem;color:#6b7280;">{{ page }} / {{ store.movMeta.totalPages }}</span>
-        <button class="page-btn" @click="page++;fetchData()" :disabled="page>=store.movMeta.totalPages">›</button>
-      </div>
+      <Pager v-model:page="page" v-model:page-size="pageSize" :total="store.movMeta.total" @change="fetchData"/>
     </div>
   </div>
 </template>
 <script setup>
 import { Search } from 'lucide-vue-next'
 import { ref, onMounted } from 'vue'
+import Pager from '../components/Pager.vue'
+import { usePageSize } from '../utils/paging.js'
 import { usePharmaStore } from '../stores/pharma.js'
 import { movementApi } from '../services/api.js'
 import { fmtQty } from '../utils/units.js'
 const store=usePharmaStore()
 const search=ref(''); const filterType=ref(''); const filterProd=ref(''); const dateFrom=ref(''); const dateTo=ref(''); const page=ref(1); const mvStats=ref({})
+const pageSize = usePageSize('movements')
 function reset(){search.value='';filterType.value='';filterProd.value='';dateFrom.value='';dateTo.value='';page.value=1;fetchData()}
 let dt; function debouncedFetch(){clearTimeout(dt);dt=setTimeout(fetchData,380)}
-async function fetchData(){await store.fetchMovements({page:page.value,pageSize:20,type:filterType.value||undefined,productId:filterProd.value||undefined,search:search.value||undefined,dateFrom:dateFrom.value||undefined,dateTo:dateTo.value||undefined})}
+async function fetchData(){await store.fetchMovements({page:page.value,pageSize:pageSize.value,type:filterType.value||undefined,productId:filterProd.value||undefined,search:search.value||undefined,dateFrom:dateFrom.value||undefined,dateTo:dateTo.value||undefined})}
 onMounted(async()=>{await store.fetchProducts({pageSize:100});fetchData();try{const r=await movementApi.stats();mvStats.value=r.data}catch{}})
 </script>

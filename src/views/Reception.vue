@@ -39,7 +39,7 @@
     </div>
     <!-- History -->
     <div class="card">
-      <div style="padding:14px 18px;border-bottom:1px solid #f3f4f6;display:flex;align-items:center;justify-content:space-between;"><h3 style="font-weight:700;margin:0;font-size:.95rem;">{{ $t('reception.history') }}</h3><select v-model="filterStatus" class="inp" style="width:150px;" @change="fetchData"><option value="">{{ $t('common.all') }}</option><option value="PENDING">{{ $t('reception.pending') }}</option><option value="COMPLETED">{{ $t('reception.completed') }}</option><option value="CANCELLED">{{ $t('reception.cancelled') }}</option></select></div>
+      <div style="padding:14px 18px;border-bottom:1px solid #f3f4f6;display:flex;align-items:center;justify-content:space-between;"><h3 style="font-weight:700;margin:0;font-size:.95rem;">{{ $t('reception.history') }}</h3><select v-model="filterStatus" class="inp" style="width:150px;" @change="page=1;fetchData()"><option value="">{{ $t('common.all') }}</option><option value="PENDING">{{ $t('reception.pending') }}</option><option value="COMPLETED">{{ $t('reception.completed') }}</option><option value="CANCELLED">{{ $t('reception.cancelled') }}</option></select></div>
       <div v-if="store.isBusy('recep')" class="loading-box"><div class="spinner"></div></div>
       <div v-else class="tbl-wrap">
         <table class="tbl">
@@ -68,6 +68,7 @@
           </tbody>
         </table>
       </div>
+      <Pager v-model:page="page" v-model:page-size="pageSize" :total="store.recepMeta.total" @change="fetchData"/>
     </div>
     <ReceptionReceipt :reception="receipt" @close="receipt=null" />
   </div>
@@ -76,6 +77,8 @@
 import { PackagePlus, X, CircleX, CircleCheck, TriangleAlert, Info, ClipboardList } from 'lucide-vue-next'
 import { ref, computed, onMounted } from 'vue'
 import ReceptionReceipt from '../components/ReceptionReceipt.vue'
+import Pager from '../components/Pager.vue'
+import { usePageSize, pageOverflow } from '../utils/paging.js'
 import { receptionApi } from '../services/api.js'
 import { usePharmaStore } from '../stores/pharma.js'
 import { useToastStore }  from '../stores/toast.js'
@@ -125,7 +128,12 @@ function lineInfo(item) {
 }
 const fmtPct = (v, signed = false) => (signed && v > 0 ? '+' : '') + fmtNum(v, { maximumFractionDigits: 1 }) + ' %'
 const infos = computed(() => form.value.items.map(lineInfo))
-async function fetchData() { await store.fetchReceptions({ status:filterStatus.value||undefined, pageSize:20 }) }
+// Historique paginé par l'API ; une page devenue vide renvoie à la dernière page existante
+const page = ref(1); const pageSize = usePageSize('receptions')
+async function fetchData() {
+  await store.fetchReceptions({ status:filterStatus.value||undefined, page:page.value, pageSize:pageSize.value })
+  const last = pageOverflow(page.value, store.recepMeta); if (last) { page.value = last; return fetchData() }
+}
 async function save() {
   formErr.value=''
   if (!form.value.supplier.trim()) { formErr.value=t('reception.supplierRequired'); return }

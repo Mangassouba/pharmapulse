@@ -29,11 +29,7 @@
           </tbody>
         </table>
       </div>
-      <div v-if="meta.totalPages>1" class="pagination">
-        <button class="page-btn" @click="page--;fetchData()" :disabled="page===1">‹</button>
-        <span style="font-size:.85rem;color:#6b7280;">{{ page }} / {{ meta.totalPages }}</span>
-        <button class="page-btn" @click="page++;fetchData()" :disabled="page>=meta.totalPages">›</button>
-      </div>
+      <Pager v-model:page="page" v-model:page-size="pageSize" :total="meta.total" @change="fetchData"/>
     </div>
     <Teleport to="body">
       <div v-if="showModal" class="modal-bg" @click.self="showModal=false">
@@ -65,6 +61,8 @@
 <script setup>
 import { Search, X, CircleX } from 'lucide-vue-next'
 import { ref, computed, onMounted } from 'vue'
+import Pager from '../components/Pager.vue'
+import { usePageSize } from '../utils/paging.js'
 import { usePharmaStore } from '../stores/pharma.js'
 import { useToastStore }  from '../stores/toast.js'
 import { orderApi } from '../services/api.js'
@@ -74,12 +72,13 @@ import { fmtMoney } from '../utils/money.js'
 const store=usePharmaStore(); const toast=useToastStore()
 const orders=ref([]); const meta=ref({totalPages:1}); const loading=ref(false)
 const search=ref(''); const filterStatus=ref(''); const page=ref(1); const showModal=ref(false); const saving=ref(false); const formErr=ref('')
+const pageSize = usePageSize('orders')
 const form=ref({customer:'',customer_phone:'',customer_email:'',delivery_date:'',items:[{productId:'',quantity:1,price:0}]})
 const formTotal=computed(()=>form.value.items.reduce((s,i)=>s+(i.quantity||0)*(i.price||0),0))
 const nextStatuses=s=>({PENDING:[{v:'READY',l:t('orders.markReady')},{v:'COMPLETED',l:t('orders.complete')}],READY:[{v:'COMPLETED',l:t('orders.complete')}]}[s]||[])
 function autofillPrice(item){const p=store.products.find(p=>p.id===item.productId);if(p)item.price=Number(p.sale_price)}
 let dt; function debouncedFetch(){clearTimeout(dt);dt=setTimeout(fetchData,380)}
-async function fetchData(){loading.value=true;try{const r=await orderApi.list({page:page.value,pageSize:20,source:'IN_STORE',status:filterStatus.value||undefined,search:search.value||undefined});orders.value=r.data;meta.value=r.meta}catch(e){toast.error(e.message)}finally{loading.value=false}}
+async function fetchData(){loading.value=true;try{const r=await orderApi.list({page:page.value,pageSize:pageSize.value,source:'IN_STORE',status:filterStatus.value||undefined,search:search.value||undefined});orders.value=r.data;meta.value=r.meta}catch(e){toast.error(e.message)}finally{loading.value=false}}
 function openAdd(){form.value={customer:'',customer_phone:'',customer_email:'',delivery_date:'',items:[{productId:'',quantity:1,price:0}]};formErr.value='';showModal.value=true}
 async function save(){formErr.value='';if(!form.value.customer.trim()){formErr.value=t('orders.customerRequired');return}const items=form.value.items.filter(i=>i.productId&&i.quantity>0);if(!items.length){formErr.value=t('common.atLeastOneItem');return}saving.value=true;try{await orderApi.create({...form.value,items});toast.success(t('orders.created'));showModal.value=false;fetchData()}catch(e){formErr.value=e.message}finally{saving.value=false}}
 async function updateStatus(o,status){if(!status)return;try{if(status==='COMPLETED')await orderApi.validatePickup(o.id,{});else await orderApi.updateStatus(o.id,{status});toast.success(t('orders.statusUpdated'));fetchData()}catch(e){toast.error(e.message)}}

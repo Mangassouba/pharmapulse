@@ -22,7 +22,7 @@
           </tbody>
         </table>
       </div>
-      <div v-if="meta.totalPages>1" class="pagination"><button class="page-btn" @click="page--;fetchData()" :disabled="page===1">‹</button><span style="font-size:.85rem;color:#6b7280;">{{ page }} / {{ meta.totalPages }}</span><button class="page-btn" @click="page++;fetchData()" :disabled="page>=meta.totalPages">›</button></div>
+      <Pager v-model:page="page" v-model:page-size="pageSize" :total="meta.total" @change="fetchData"/>
     </div>
     <Teleport to="body">
       <div v-if="showModal" class="modal-bg" @click.self="showModal=false">
@@ -50,6 +50,8 @@
 <script setup>
 import { Search, Pencil, Trash2, X, CircleX } from 'lucide-vue-next'
 import { ref, onMounted } from 'vue'
+import Pager from '../components/Pager.vue'
+import { usePageSize } from '../utils/paging.js'
 import { usePharmaStore } from '../stores/pharma.js'
 import { useAuthStore }   from '../stores/auth.js'
 import { useToastStore }  from '../stores/toast.js'
@@ -59,10 +61,11 @@ const ROLES=['ADMIN','MANAGER','CAISSIER','STOCK_MANAGER']
 const store=usePharmaStore(); const auth=useAuthStore(); const toast=useToastStore()
 const users=ref([]); const meta=ref({totalPages:1}); const loading=ref(false)
 const search=ref(''); const filterRole=ref(''); const page=ref(1)
+const pageSize = usePageSize('users')
 const showModal=ref(false); const editId=ref(null); const saving=ref(false); const formErr=ref(''); const delTarget=ref(null)
 const form=ref({name:'',email:'',password:'',role:'CAISSIER',phone:'',status:'ACTIVE'})
 let dt; function debouncedFetch(){clearTimeout(dt);dt=setTimeout(fetchData,380)}
-async function fetchData(){loading.value=true;try{const r=await userApi.list({page:page.value,pageSize:20,search:search.value||undefined,role:filterRole.value||undefined});users.value=r.data;meta.value=r.meta}catch(e){toast.error(e.message)}finally{loading.value=false}}
+async function fetchData(){loading.value=true;try{const r=await userApi.list({page:page.value,pageSize:pageSize.value,search:search.value||undefined,role:filterRole.value||undefined});users.value=r.data;meta.value=r.meta}catch(e){toast.error(e.message)}finally{loading.value=false}}
 function openAdd(){editId.value=null;form.value={name:'',email:'',password:'',role:'CAISSIER',phone:'',status:'ACTIVE'};formErr.value='';showModal.value=true}
 function openEdit(u){editId.value=u.id;form.value={name:u.name,email:u.email,role:u.role,phone:u.phone||'',status:u.status};formErr.value='';showModal.value=true}
 async function save(){formErr.value='';if(!form.value.name){formErr.value=t('common.nameRequired');return}if(!editId.value&&(!form.value.email||!form.value.password)){formErr.value=t('users.emailPasswordRequired');return}saving.value=true;try{if(editId.value){await userApi.update(editId.value,{name:form.value.name,role:form.value.role,phone:form.value.phone,status:form.value.status});toast.success(t('common.updated'))}else{await userApi.create(form.value);toast.success(t('common.created'))}showModal.value=false;fetchData()}catch(e){formErr.value=e.message}finally{saving.value=false}}

@@ -38,11 +38,7 @@
           </tbody>
         </table>
       </div>
-      <div v-if="store.prodMeta.totalPages>1" class="pagination">
-        <button class="page-btn" @click="page--;fetchData()" :disabled="page===1">‹</button>
-        <span style="font-size:.85rem;color:#6b7280;">{{ page }} / {{ store.prodMeta.totalPages }}</span>
-        <button class="page-btn" @click="page++;fetchData()" :disabled="page>=store.prodMeta.totalPages">›</button>
-      </div>
+      <Pager v-model:page="page" v-model:page-size="pageSize" :total="store.prodMeta.total" @change="fetchData"/>
     </div>
     <!-- Modal -->
     <Teleport to="body">
@@ -144,6 +140,8 @@
 <script setup>
 import { Search, Package, Pencil, Trash2, X, CircleX, ImagePlus, Download, Upload, FileSpreadsheet, Check } from 'lucide-vue-next'
 import { ref, computed, onMounted } from 'vue'
+import Pager from '../components/Pager.vue'
+import { usePageSize } from '../utils/paging.js'
 import { usePharmaStore } from '../stores/pharma.js'
 import { useToastStore }  from '../stores/toast.js'
 import { useAuthStore }   from '../stores/auth.js'
@@ -156,6 +154,7 @@ import { fmtMoney, currentCurrency, roundMoney } from '../utils/money.js'
 import { UNIT_CHOICES, levelSizes, levelsFromUnits, unitsFromLevels, newLevel, fmtStock, fmtQty } from '../utils/units.js'
 const store = usePharmaStore(); const toast = useToastStore(); const auth = useAuthStore()
 const search=ref(''); const filterCat=ref(''); const filterStatus=ref(''); const filterLow=ref(false); const page=ref(1)
+const pageSize = usePageSize('products')
 const showModal=ref(false); const editId=ref(null); const saving=ref(false); const formErr=ref(''); const delTarget=ref(null)
 // Image is uploaded separately once the product exists: imageData = new data URL to send, imageRemoved = delete on save
 const imageInput=ref(null); const imagePreview=ref(null); const imageData=ref(null); const imageRemoved=ref(false)
@@ -199,7 +198,7 @@ function removeLevel(i) {
 }
 let dt; function debouncedFetch() { clearTimeout(dt); dt=setTimeout(fetchData,380) }
 async function fetchData() {
-  const p = { page:page.value, pageSize:20 }
+  const p = { page:page.value, pageSize:pageSize.value }
   if (search.value) p.search=search.value
   if (filterCat.value) p.categoryId=filterCat.value
   if (filterStatus.value) p.status=filterStatus.value

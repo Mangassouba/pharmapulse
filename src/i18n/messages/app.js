@@ -290,8 +290,6 @@ export default {
     allPayments:       ['Tous paiements', 'All payments', 'كل طرق الدفع'],
     dateFrom:          ['Du', 'From', 'من'],
     dateTo:            ['Au', 'To', 'إلى'],
-    perPage:           ['Par page', 'Per page', 'لكل صفحة'],
-    range:             ['{from}–{to} sur {total}', '{from}–{to} of {total}', '{from}–{to} من {total}'],
     totalRevenue:      ['CA total :', 'Total revenue:', 'إجمالي الإيرادات:'],
     monthProfit:       ['Bénéfice du mois :', 'Profit this month:', 'ربح الشهر:'],
     profit:            ['Bénéfice', 'Profit', 'الربح'],

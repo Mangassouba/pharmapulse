@@ -42,10 +42,11 @@
       <div class="tbl-wrap">
         <table class="tbl"><thead><tr><th>{{ $t('common.product') }}</th><th>{{ $t('batches.number') }}</th><th>{{ $t('common.quantity') }}</th><th>{{ $t('batches.expiry') }}</th><th>{{ $t('batches.daysLeft') }}</th></tr></thead>
           <tbody>
-            <tr v-for="b in expiringBatches" :key="b.id"><td style="font-weight:600;">{{ b.product?.name }}</td><td style="font-family:'JetBrains Mono',monospace;font-size:.8rem;">{{ b.number }}</td><td style="font-family:'JetBrains Mono',monospace;">{{ fmtQty(b.product, b.quantity) }}</td><td style="font-family:'JetBrains Mono',monospace;font-size:.8rem;color:#dc2626;">{{ store.fmt(b.expiration_date) }}</td><td><span class="badge" :class="daysLeft(b.expiration_date)<7?'badge-red':'badge-yellow'">{{ $t('common.daysShort', { n: daysLeft(b.expiration_date) }) }}</span></td></tr>
+            <tr v-for="b in expRows" :key="b.id"><td style="font-weight:600;">{{ b.product?.name }}</td><td style="font-family:'JetBrains Mono',monospace;font-size:.8rem;">{{ b.number }}</td><td style="font-family:'JetBrains Mono',monospace;">{{ fmtQty(b.product, b.quantity) }}</td><td style="font-family:'JetBrains Mono',monospace;font-size:.8rem;color:#dc2626;">{{ store.fmt(b.expiration_date) }}</td><td><span class="badge" :class="daysLeft(b.expiration_date)<7?'badge-red':'badge-yellow'">{{ $t('common.daysShort', { n: daysLeft(b.expiration_date) }) }}</span></td></tr>
           </tbody>
         </table>
       </div>
+      <Pager v-model:page="expPage" v-model:page-size="expPageSize" :total="expTotal"/>
     </div>
     <!-- Tableau santé -->
     <div class="card">
@@ -53,7 +54,7 @@
       <div class="tbl-wrap">
         <table class="tbl"><thead><tr><th>{{ $t('common.product') }}</th><th>{{ $t('common.stock') }}</th><th>{{ $t('alerts.min') }}</th><th>{{ $t('alerts.coverage') }}</th><th>{{ $t('common.status') }}</th></tr></thead>
           <tbody>
-            <tr v-for="p in sortedProds" :key="p.id">
+            <tr v-for="p in healthRows" :key="p.id">
               <td><div style="font-weight:600;">{{ p.name }}</div><div style="font-size:.72rem;color:#6b7280;">{{ p.category?.name }}</div></td>
               <td style="font-family:'JetBrains Mono',monospace;font-weight:700;" :style="{color:p.stock===0?'#dc2626':p.stock<p.threshold?'#ca8a04':'#16a34a'}">{{ fmtStock(p) }}</td>
               <td style="font-family:'JetBrains Mono',monospace;color:#6b7280;">{{ fmtQty(p, p.threshold) }}</td>
@@ -63,12 +64,15 @@
           </tbody>
         </table>
       </div>
+      <Pager v-model:page="healthPage" v-model:page-size="healthPageSize" :total="healthTotal"/>
     </div>
   </div>
 </template>
 <script setup>
 import { CircleCheck, Siren, PackagePlus, TriangleAlert, CalendarClock } from 'lucide-vue-next'
 import { ref, computed, onMounted } from 'vue'
+import Pager from '../components/Pager.vue'
+import { usePaged } from '../utils/paging.js'
 import { usePharmaStore } from '../stores/pharma.js'
 import { batchApi } from '../services/api.js'
 import { fmtStock, fmtQty } from '../utils/units.js'
@@ -78,6 +82,9 @@ const outOfStock=computed(()=>store.products.filter(p=>p.stock===0))
 const lowStock=computed(()=>store.products.filter(p=>p.stock>0&&p.stock<p.threshold))
 const okProducts=computed(()=>store.products.filter(p=>p.stock>=p.threshold))
 const sortedProds=computed(()=>[...store.products].sort((a,b)=>{const sa=a.stock===0?0:a.stock<a.threshold?1:2,sb=b.stock===0?0:b.stock<b.threshold?1:2;return sa-sb}))
+// Pagination dans le navigateur (listes déjà chargées)
+const { page: expPage, pageSize: expPageSize, total: expTotal, rows: expRows } = usePaged(expiringBatches, 'alerts-expiring', 10)
+const { page: healthPage, pageSize: healthPageSize, total: healthTotal, rows: healthRows } = usePaged(sortedProds, 'alerts-health')
 const daysLeft=d=>Math.max(0,Math.floor((new Date(d)-new Date())/86400000))
 onMounted(async()=>{await store.fetchProducts({pageSize:100});try{const r=await batchApi.expiring();expiringBatches.value=r.data||[]}catch{}})
 </script>

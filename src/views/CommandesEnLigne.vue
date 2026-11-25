@@ -226,11 +226,7 @@
         </table>
       </div>
 
-      <div v-if="ordersMeta.totalPages > 1" class="pagination">
-        <button class="page-btn" @click="ordersPage--;fetchOnlineOrders()" :disabled="ordersPage === 1">‹</button>
-        <span style="font-size:.85rem;color:var(--gray);">{{ ordersPage }} / {{ ordersMeta.totalPages }}</span>
-        <button class="page-btn" @click="ordersPage++;fetchOnlineOrders()" :disabled="ordersPage >= ordersMeta.totalPages">›</button>
-      </div>
+      <Pager v-model:page="ordersPage" v-model:page-size="ordersPageSize" :total="ordersMeta.total" @change="fetchOnlineOrders"/>
     </div>
 
     <!-- Modal de validation -->
@@ -292,6 +288,8 @@
 <script setup>
 import { Search, CircleX, CircleCheck, User, StickyNote, ClipboardList, Pill, Lightbulb, X, Inbox, TriangleAlert, Printer, Trash2 } from 'lucide-vue-next'
 import { ref, computed, onMounted } from 'vue'
+import Pager from '../components/Pager.vue'
+import { usePageSize } from '../utils/paging.js'
 import SaleReceipt from '../components/SaleReceipt.vue'
 import { useToastStore } from '../stores/toast.js'
 import { useAuthStore }  from '../stores/auth.js'
@@ -337,6 +335,7 @@ const onlineOrders  = ref([])
 const ordersMeta    = ref({ totalPages: 1, total: 0 })
 const loadingOrders = ref(false)
 const ordersPage    = ref(1)
+const ordersPageSize = usePageSize('online-orders', 10)
 const filterStatus  = ref('PENDING')
 
 // ── Helpers ───────────────────────────────────────────────────────
@@ -443,7 +442,7 @@ async function fetchOnlineOrders() {
   try {
     const params = {
       page:     ordersPage.value,
-      pageSize: 15,
+      pageSize: ordersPageSize.value,
       source:   'ONLINE',
     }
     if (filterStatus.value) params.status = filterStatus.value
