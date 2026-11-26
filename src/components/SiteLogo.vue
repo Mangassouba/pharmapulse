@@ -17,6 +17,6 @@ const site = useSiteStore()
 </script>
 
 <style scoped>
-/* Fills the parent icon box (which keeps its own size and border-radius) */
-.site-logo-img { width: 100%; height: 100%; object-fit: contain; background: #fff; border-radius: inherit; padding: 2px; box-sizing: border-box; }
+/* Fills the parent icon box (its size is kept, its card is removed in main.css) */
+.site-logo-img { width: 100%; height: 100%; object-fit: contain; display: block; }
 </style>

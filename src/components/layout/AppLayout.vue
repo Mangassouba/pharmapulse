@@ -3,8 +3,8 @@
     <aside class="sidebar" :class="{collapsed}">
       <!-- Logo -->
       <div class="nav-logo">
-        <div class="nav-logo-icon" :style="logoUrl ? 'background:#fff;overflow:hidden;' : ''">
-          <img v-if="logoUrl" :src="logoUrl" alt="" style="width:100%;height:100%;object-fit:contain;"/>
+        <div class="nav-logo-icon">
+          <img v-if="logoUrl" :src="logoUrl" alt="" class="site-logo-img" style="width:100%;height:100%;object-fit:contain;"/>
           <SiteLogo v-else />
         </div>
         <div v-show="!collapsed" class="nav-logo-text">

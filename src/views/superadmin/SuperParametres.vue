@@ -28,7 +28,7 @@
           {{ $t('super.settings.siteLogoHelp') }}
         </p>
         <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
-          <div style="width:88px;height:88px;border-radius:14px;border:1px solid #e9d5ff;background:#faf5ff;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;color:#7c3aed;">
+          <div class="logo-preview" style="width:88px;height:88px;border-radius:14px;border:1px solid #e9d5ff;background:#faf5ff;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;color:#7c3aed;">
             <SiteLogo size="2em" />
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">

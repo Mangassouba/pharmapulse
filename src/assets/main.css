@@ -593,3 +593,12 @@ table.tbl tbody tr:last-child td { border-bottom: none; }
 .auth-card > .auth-home:hover { color: #16a34a; background: #f0fdf4; }
 [dir="rtl"] .auth-card > .auth-home svg { transform: scaleX(-1); }
 @media (max-width: 420px) { .auth-card > .auth-home + * { margin-top: 28px; } } /* keeps the logo clear of both */
+
+/* Logo image shown without its square card (the card stays for the fallback icon) */
+:has(> .site-logo-img):not(.logo-preview) {
+  background: none !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+}
